@@ -30,7 +30,7 @@ const projects = ref([
     id: 5,
     title: 'Airline Booking System Mockup',
     description: 'Side Project: Conceptual design showcasing an intuitive UI for flight search, seat selection, and booking confirmation, focusing on user experience and workflow efficiency.',
-    image: 'https://images.unsplash.com/photo-1542296332-2e4473faf563?q=80&w=1170&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D'
+    image: 'https://images.unsplash.com/photo-1542296332-2e4473faf563?q=80&w=400&h=250&auto=format&fit=crop'
   },
   {
     id: 6,
@@ -43,19 +43,67 @@ const projects = ref([
 
 <template>
   <section id="projects" class="py-5">
-    <div class="container">
-      <h2 class="text-center mb-5">My Projects</h2>
+    <div class="container py-4">
+      
+      <h2 class="text-center mb-5 display-5 fw-bold text-white">
+        My <span class="text-accent">Projects</span>
+      </h2>
+      
       <div class="row g-4">
         <div v-for="project in projects" :key="project.id" class="col-md-6 col-lg-4">
-          <div class="project-card glass-card h-100">
-            <img :src="project.image" :alt="project.title" class="img-fluid rounded-top-24">
-            <div class="p-4">
-              <h3>{{ project.title }}</h3>
-              <p>{{ project.description }}</p>
+          <div class="project-card glass-card h-100 overflow-hidden">
+            
+            <div class="image-wrapper">
+              <img :src="project.image" :alt="project.title" class="project-img">
             </div>
+            
+            <div class="p-4">
+              <h3 class="fs-4 fw-bold text-white mb-2">{{ project.title }}</h3>
+              <p class="fs-6 text-muted-glass mb-0">{{ project.description }}</p>
+            </div>
+
           </div>
         </div>
       </div>
+
     </div>
   </section>
 </template>
+
+<style scoped>
+/* Scoped Style Overrides targeting zero-lag execution paths */
+.text-muted-glass {
+  color: var(--text-muted) !important;
+}
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  /* Eliminates global hover elevations, scale shifts, or dynamic shadow updates completely */
+  transform: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+}
+
+/* Ensure borders match your premium glass configuration exactly */
+.rounded-top-24 {
+  border-top-left-radius: 23px;
+  border-top-right-radius: 23px;
+}
+
+.image-wrapper {
+  width: 100%;
+  height: 220px;
+  overflow: hidden;
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+.project-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Disable transition hooks on images */
+  transition: none !important;
+  transform: none !important;
+}
+</style>
