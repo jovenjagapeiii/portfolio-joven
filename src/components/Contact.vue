@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { ref } from 'vue';
 import { Notyf } from 'notyf';
 
 const notyf = new Notyf();
@@ -10,108 +10,42 @@ const message = ref("");
 const isLoading = ref(false);
 
 const WEB3FORMS_ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || "870922f6-5638-49ab-898e-e107b2a76106"; 
-const SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY;  
 const subject = "New message from Portfolio Contact Form";
 
-const recaptchaContainer = ref(null);
-const recaptchaWidgetId = ref(null);
-const recaptchaToken = ref('');
-
-function onRecaptchaSuccess(token) {
-    recaptchaToken.value = token;
-}
-
-function onRecaptchaExpired() {
-    recaptchaToken.value = '';
-}
-
-function renderRecaptcha() {
-    if (!window.grecaptcha || !recaptchaContainer.value) return;
-    
-    try {
-        recaptchaWidgetId.value = window.grecaptcha.render(recaptchaContainer.value, {
-            sitekey: SITE_KEY,
-            theme: 'dark', 
-            size: 'normal',
-            callback: onRecaptchaSuccess,
-            'expired-callback': onRecaptchaExpired,
-        });
-    } catch (err) {
-        console.error("reCAPTCHA rendering failed:", err);
-    }
-}
-
-function resetRecaptcha() {
-    if (recaptchaWidgetId.value !== null && window.grecaptcha) {
-        window.grecaptcha.reset(recaptchaWidgetId.value);
-        recaptchaToken.value = '';
-    }
-}
-
 const submitForm = async () => {
-    if (!recaptchaToken.value) {
-        notyf.error('Please verify that you are not a robot');
-        return;
+  isLoading.value = true;
+
+  try {
+    const response = await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_ACCESS_KEY,
+        subject: subject,
+        name: name.value,
+        email: email.value,
+        message: message.value
+      })
+    });
+
+    const result = await response.json();
+    if (result.success) {
+      notyf.success("Message Sent!");
+      name.value = "";
+      email.value = "";
+      message.value = "";
+    } else {
+      notyf.error(result.message || "Failed to submit form.");
     }
-
-    isLoading.value = true;
-
-    try {
-        const response = await fetch("https://api.web3forms.com/submit", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json"
-            },
-            body: JSON.stringify({
-                access_key: WEB3FORMS_ACCESS_KEY,
-                subject: subject,
-                name: name.value,
-                email: email.value,
-                message: message.value,
-                "g-recaptcha-response": recaptchaToken.value 
-            })
-        });
-
-        const result = await response.json();
-        if (result.success) {
-            notyf.success("Message Sent!");
-            name.value = "";
-            email.value = "";
-            message.value = "";
-        } else {
-            notyf.error(result.message || "Failed to submit form.");
-        }
-    } catch (error) {
-        notyf.error("Failed to send message.");
-    } finally {
-        isLoading.value = false;
-        resetRecaptcha();
-    }
+  } catch (error) {
+    notyf.error("Failed to send message.");
+  } finally {
+    isLoading.value = false;
+  }
 };
-
-let interval = null;
-onMounted(() => {
-    if (!SITE_KEY) {
-        console.error("reCAPTCHA Site Key is missing. Check your local .env configuration.");
-        return;
-    }
-    
-    interval = setInterval(() => {
-        if (window.grecaptcha && window.grecaptcha.render) {
-            renderRecaptcha();
-            clearInterval(interval);
-            interval = null;
-        }
-    }, 100);
-});  
-
-onBeforeUnmount(() => {
-    if (interval) {
-        clearInterval(interval);
-        interval = null;
-    }
-});
 </script>
 
 <template>
@@ -128,6 +62,10 @@ onBeforeUnmount(() => {
         <div class="col-lg-6 col-xl-5">
           <div class="glass-card p-4 p-md-5 h-100 d-flex flex-column justify-content-center">
             <form @submit.prevent="submitForm">
+              
+              <!-- Hidden Honeypot Captcha Field to prevent bot spam (Free Tier) -->
+              <input type="checkbox" name="botcheck" class="d-none" style="display: none;">
+
               <div class="mb-3">
                 <label class="form-label small text-uppercase fw-bold text-white tracking-wider mb-2">Name</label>
                 <input v-model="name" type="text" class="form-control glass-input fs-6 text-white" placeholder="Your Name" required>
@@ -139,10 +77,6 @@ onBeforeUnmount(() => {
               <div class="mb-4">
                 <label class="form-label small text-uppercase fw-bold text-white tracking-wider mb-2">Message</label>
                 <textarea v-model="message" class="form-control glass-input fs-6 text-white" rows="5" placeholder="How can I help you?" required></textarea>
-              </div>
-              
-              <div class="d-flex justify-content-center mb-4">
-                <div ref="recaptchaContainer" class="recaptcha-holder"></div>
               </div>
 
               <button type="submit" class="btn btn-primary w-100 py-3 fs-6 fw-semibold" :disabled="isLoading">
@@ -161,7 +95,7 @@ onBeforeUnmount(() => {
                 allowfullscreen="" 
                 loading="lazy" 
                 referrerpolicy="no-referrer-when-downgrade">
-              </iframe>
+               Tiberius</iframe>
             </div>
             
             <div class="glass-card p-4 text-center">
@@ -192,18 +126,30 @@ onBeforeUnmount(() => {
 .tracking-widest {
   letter-spacing: 0.1em;
 }
-.recaptcha-holder {
-  min-height: 78px;
-  max-width: 100%;
-  overflow-x: auto;
-}
 .map-container {
   min-height: 380px;
 }
 
-/* Force disable any remaining inherited transitions or hover shifts 
-  locally for the contact view elements 
-*/
+/* Enforce dark translucent input backgrounds to ensure white typed text is visible */
+.form-control.glass-input {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.06)) !important;
+  color: #ffffff !important;
+}
+
+/* Smooth fallback placeholder styling */
+.form-control.glass-input::placeholder {
+  color: rgba(255, 255, 255, 0.4) !important;
+}
+
+/* Interactive focus state override */
+.form-control.glass-input:focus {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+  border-color: var(--accent-violet, #a855f7) !important;
+  box-shadow: 0 0 15px rgba(168, 85, 247, 0.25) !important;
+}
+
+/* Force disable any remaining inherited transitions or hover shifts */
 .glass-card,
 .glass-card:hover,
 .btn-primary,
