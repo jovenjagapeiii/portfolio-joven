@@ -117,6 +117,18 @@ h1, h2, h3, h4, h5, h6, .fw-bold {
     outline: none;
 }
 
+/* ==========================================================================
+   3. Protection Rules For Third-Party Widgets (Google reCAPTCHA)
+   ========================================================================== */
+#google-recaptcha-target,
+#google-recaptcha-target * {
+    transform: unset !important;
+    transition: unset !important;
+    box-shadow: unset !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
 /* OPTIMIZED: Mobile overrides scaled to complement instant layout performance models */
 @media (max-width: 991.98px) {
     .glass-card {

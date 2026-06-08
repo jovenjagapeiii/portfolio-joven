@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { Notyf } from 'notyf';
 
 const notyf = new Notyf();
@@ -9,13 +9,49 @@ const email = ref("");
 const message = ref("");
 const isLoading = ref(false);
 
-const WEB3FORMS_ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || "870922f6-5638-49ab-898e-e107b2a76106"; 
+// Reference link directly to the widget element
+const recaptchaWidget = ref(null);
+let widgetId = null;
+
+const WEB3FORMS_ACCESS_KEY = "870922f6-5638-49ab-898e-e107b2a76106"; 
+const RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
 const subject = "New message from Portfolio Contact Form";
+
+// Safely render the checkbox once the component mounts
+onMounted(() => {
+  const checkGrecaptcha = setInterval(() => {
+    if (window.grecaptcha && window.grecaptcha.render) {
+      clearInterval(checkGrecaptcha);
+      
+      // Explicitly bind the client instance to our element
+      widgetId = window.grecaptcha.render(recaptchaWidget.value, {
+        sitekey: RECAPTCHA_SITE_KEY,
+        theme: 'dark'
+      });
+    }
+  }, 100); // Check every 100ms if script finished loading
+});
 
 const submitForm = async () => {
   isLoading.value = true;
 
+  if (!window.grecaptcha || widgetId === null) {
+    notyf.error("reCAPTCHA widget hasn't loaded completely. Please wait.");
+    isLoading.value = false;
+    return;
+  }
+
+  // 1. Target the specific explicit client instance we rendered
+  const captchaResponse = window.grecaptcha.getResponse(widgetId);
+
+  if (!captchaResponse) {
+    notyf.error("Please verify that you are not a robot.");
+    isLoading.value = false;
+    return;
+  }
+
   try {
+    // 2. Submit payload over to Web3Forms
     const response = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: {
@@ -32,16 +68,21 @@ const submitForm = async () => {
     });
 
     const result = await response.json();
+    
     if (result.success) {
-      notyf.success("Message Sent!");
+      notyf.success("Message Sent Successfully!");
       name.value = "";
       email.value = "";
       message.value = "";
+      
+      // Reset our exact widget instance
+      window.grecaptcha.reset(widgetId);
     } else {
       notyf.error(result.message || "Failed to submit form.");
     }
   } catch (error) {
-    notyf.error("Failed to send message.");
+    console.error("Submission Error:", error);
+    notyf.error("An error occurred while sending the message.");
   } finally {
     isLoading.value = false;
   }
@@ -61,31 +102,37 @@ const submitForm = async () => {
       <div class="row g-4 g-lg-5 align-items-stretch">
         <div class="col-lg-6 col-xl-5">
           <div class="glass-card p-4 p-md-5 h-100 d-flex flex-column justify-content-center">
+            
             <form @submit.prevent="submitForm">
-              
-              <!-- Hidden Honeypot Captcha Field to prevent bot spam (Free Tier) -->
-              <input type="checkbox" name="botcheck" class="d-none" style="display: none;">
-
               <div class="mb-3">
                 <label class="form-label small text-uppercase fw-bold text-white tracking-wider mb-2">Name</label>
                 <input v-model="name" type="text" class="form-control glass-input fs-6 text-white" placeholder="Your Name" required>
               </div>
+              
               <div class="mb-3">
                 <label class="form-label small text-uppercase fw-bold text-white tracking-wider mb-2">Email Address</label>
                 <input v-model="email" type="email" class="form-control glass-input fs-6 text-white" placeholder="email@example.com" required>
               </div>
+              
               <div class="mb-4">
                 <label class="form-label small text-uppercase fw-bold text-white tracking-wider mb-2">Message</label>
                 <textarea v-model="message" class="form-control glass-input fs-6 text-white" rows="5" placeholder="How can I help you?" required></textarea>
+              </div>
+
+              <!-- Ref element targeted directly by grecaptcha.render -->
+              <div class="mb-4 d-flex justify-content-center">
+                <div ref="recaptchaWidget"></div>
               </div>
 
               <button type="submit" class="btn btn-primary w-100 py-3 fs-6 fw-semibold" :disabled="isLoading">
                 {{ isLoading ? "Sending..." : "Send Message" }}
               </button>
             </form>
+
           </div>
         </div>
         
+        <!-- Rest of your iframe map setup remains untouched -->
         <div class="col-lg-6 col-xl-7">
           <div class="d-flex flex-column h-100 gap-4">
             <div class="map-container flex-grow-1 shadow-lg border border-secondary rounded-24 overflow-hidden position-relative">
@@ -95,7 +142,7 @@ const submitForm = async () => {
                 allowfullscreen="" 
                 loading="lazy" 
                 referrerpolicy="no-referrer-when-downgrade">
-               Tiberius</iframe>
+              </iframe>
             </div>
             
             <div class="glass-card p-4 text-center">
@@ -120,42 +167,23 @@ const submitForm = async () => {
 </template>
 
 <style scoped>
-.tracking-wider {
-  letter-spacing: 0.05em;
-}
-.tracking-widest {
-  letter-spacing: 0.1em;
-}
-.map-container {
-  min-height: 380px;
-}
+.tracking-wider { letter-spacing: 0.05em; }
+.tracking-widest { letter-spacing: 0.1em; }
+.map-container { min-height: 380px; }
 
-/* Enforce dark translucent input backgrounds to ensure white typed text is visible */
 .form-control.glass-input {
   background-color: rgba(255, 255, 255, 0.03) !important;
   border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.06)) !important;
   color: #ffffff !important;
 }
-
-/* Smooth fallback placeholder styling */
-.form-control.glass-input::placeholder {
-  color: rgba(255, 255, 255, 0.4) !important;
-}
-
-/* Interactive focus state override */
+.form-control.glass-input::placeholder { color: rgba(255, 255, 255, 0.4) !important; }
 .form-control.glass-input:focus {
   background-color: rgba(255, 255, 255, 0.07) !important;
   border-color: var(--accent-violet, #a855f7) !important;
   box-shadow: 0 0 15px rgba(168, 85, 247, 0.25) !important;
 }
 
-/* Force disable any remaining inherited transitions or hover shifts */
-.glass-card,
-.glass-card:hover,
-.btn-primary,
-.btn-primary:hover,
-.social-link,
-.social-link:hover {
+.glass-card, .glass-card:hover, .btn-primary, .btn-primary:hover, .social-link, .social-link:hover {
   transform: none !important;
   transition: none !important;
   box-shadow: none !important;
